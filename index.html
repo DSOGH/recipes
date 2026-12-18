@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Family cookbook</title>
-<meta name="claude:search" content="A family cookbook of 156 cleaned-up recipes from handwritten and printed recipe cards, with instant typo-tolerant search by name or ingredient. Missing directions are filled in and clearly tagged as added. Each recipe has a tap-to-check ingredient list, numbered steps, scaling and a large-text cook mode. A settings panel switches between looks: classic, dark, ruled index card, vintage kitchen card and clean cards.">
+<meta name="claude:search" content="A family cookbook of 156 cleaned-up recipes with a help-me-pick box that suggests recipes from your mood and what you want to avoid, from handwritten and printed recipe cards, with instant typo-tolerant search by name or ingredient. Missing directions are filled in and clearly tagged as added. Each recipe has a tap-to-check ingredient list, numbered steps, scaling and a large-text cook mode. A settings panel switches between looks: classic, dark, ruled index card, vintage kitchen card and clean cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&family=Kalam:wght@400;700&family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
 <script>try{const k=JSON.parse(localStorage.getItem('cb:look')||'{}');if(k.skin)document.documentElement.dataset.skin=k.skin;if(k.size)document.documentElement.dataset.size=k.size;if(k.hide)document.documentElement.dataset.hideadd='1'}catch(e){}</script>
@@ -105,7 +105,40 @@ a{color:var(--tom)}
 :root:is([data-skin=index],[data-skin=vintage]) .count{color:#2e2a24}
 .tools button{background:var(--card)}
 </style>
+<style>
+.pickbox{margin-top:14px;background:var(--soft);border-radius:16px;padding:16px}
+:root:is([data-skin=index],[data-skin=vintage],[data-skin=cards]) .pickbox{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.08)}
+:root[data-skin=vintage] .pickbox{border:3px double #7c9a6a}
+.pickbox label{display:block;margin-bottom:10px;font-size:.95em}
+.pickbox label b{font-family:var(--ft);font-weight:400;font-size:1.35em;display:block;line-height:1.15;margin-bottom:2px}
+:root:is([data-skin=index],[data-skin=vintage]) .pickbox label b{font-weight:700}
+.askrow{display:flex;gap:8px}
+.askrow input{flex:1;font:16px var(--fb);color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:48px}
+.go{background:var(--tom);border-color:var(--tom);color:#fff;min-height:48px}
+.go:disabled{opacity:.6}
+.ideas{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.ideas button{flex:none;min-height:36px;font-size:14px;font-weight:600;background:var(--card)}
+.picks{margin-top:12px}
+.phead{display:flex;align-items:center;gap:8px}
+.phead b{flex:1;font:700 14px var(--fb);color:var(--tom)}
+.phead button{min-height:36px;font-size:14px;background:var(--card)}
+.pgrid{display:grid;gap:10px;margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.pick{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.pick:hover{border-color:var(--tom)}
+.pick .pc{font:700 13px var(--fb);color:var(--tom)}
+.pick b{font-family:var(--ft);font-weight:400;font-size:1.2em;line-height:1.2}
+:root:is([data-skin=index],[data-skin=vintage]) .pick b{font-weight:700}
+.pick span:last-child{font-size:.88em;color:var(--mute)}
+.pnote{margin:8px 0 0;font-size:.9em}
+.pfine{margin:8px 0 0;font:13px var(--fb);color:var(--mute)}
+</style>
 <main class="wrap list" id="listView">
+  <section class="pickbox" aria-labelledby="askL">
+    <label for="ask" id="askL"><b>Not sure what to make?</b>Say what you’re in the mood for and anything you don’t want.</label>
+    <div class="askrow"><input id="ask" autocomplete="off" placeholder="Quick and easy, no eggs"><button id="pickBtn" class="go">Suggest</button></div>
+    <div class="ideas" id="ideas" aria-label="Example requests"><button>Quick dinner, no eggs</button><button>Cozy soup for a cold night</button><button>Easy dessert without nuts</button><button>Something with chicken and rice</button><button>Vegetarian and simple</button></div>
+    <div class="picks" id="picks" hidden aria-live="polite"></div>
+  </section>
   <div class="tools"><span class="count" id="count"></span><button id="rand">Pick one for me</button></div>
   <div id="list"></div>
   <p class="none" id="none" hidden></p>
@@ -412,6 +445,175 @@ $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const a = $(
 $('#clr').addEventListener('click', () => { q = ''; $('#q').value = ''; renderList(); $('#q').focus(); });
 $('#chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; cat = cat === b.dataset.c ? '' : b.dataset.c; renderChips(); renderList(); });
 $('#rand').addEventListener('click', () => { const pool = ALL.filter(r => inCat(r) && r.c !== 'Extras' && r.steps.length); const r = pool[Math.floor(Math.random() * pool.length)]; if (r) location.hash = r.id; });
+/* ---------- "help me pick" ---------- */
+const FAM = {
+  egg: ['egg', 'yolk', 'egg white', 'mayonnaise', 'mayo', 'miracle whip', 'meringue'],
+  dairy: ['milk', 'butter', 'cheese', 'cream', 'sour cream', 'yogurt', 'half and half', 'buttermilk', 'velveeta', 'parmesan', 'mozzarella', 'cheddar', 'swiss', 'whipped topping', 'whipping'],
+  gluten: ['flour', 'bread', 'noodle', 'spaghetti', 'macaroni', 'lasagna', 'cracker', 'ritz', 'bisquick', 'crescent', 'biscuit', 'pastry', 'pie shell', 'pie crust', 'graham', 'wafer', 'stuffing', 'ramen', 'barley', 'angel food', 'golden grahams', 'bun', 'crumb'],
+  nut: ['nut', 'pecan', 'almond', 'walnut', 'peanut', 'snickers'],
+  peanut: ['peanut', 'snickers'],
+  meat: ['beef', 'hamburger', 'pork', 'ham', 'bacon', 'sausage', 'chicken', 'turkey', 'shrimp', 'meat', 'pepperoni', 'brisket', 'roast', 'meatball', 'chop', 'bones'],
+  pork: ['pork', 'ham', 'bacon', 'sausage', 'pepperoni'],
+  beef: ['beef', 'hamburger', 'brisket', 'roast', 'stew meat'],
+  seafood: ['shrimp', 'fish', 'tuna', 'salmon'],
+  alcohol: ['scotch', 'rum', 'wine', 'sherry', 'liqueur'],
+  spicy: ['chili', 'cayenne', 'chilies', 'hot sauce', 'jalapeno'],
+  sugar: ['sugar', 'syrup', 'honey', 'molasses', 'candy', 'chocolate'],
+  mushroom: ['mushroom'], onion: ['onion'], tomato: ['tomato'],
+};
+const FAMKEY = { eggs: 'egg', egg: 'egg', mayo: 'egg', mayonnaise: 'egg', dairy: 'dairy', lactose: 'dairy', milk: 'dairy', cheese: 'dairy', gluten: 'gluten', wheat: 'gluten', flour: 'gluten', bread: 'gluten',
+  nut: 'nut', nuts: 'nut', 'tree nuts': 'nut', peanut: 'peanut', peanuts: 'peanut', meat: 'meat', vegetarian: 'meat', veggie: 'meat', pork: 'pork', beef: 'beef', 'red meat': 'beef',
+  seafood: 'seafood', shellfish: 'seafood', shrimp: 'seafood', fish: 'seafood', alcohol: 'alcohol', booze: 'alcohol', spicy: 'spicy', spice: 'spicy', sugar: 'sugar', sweets: 'sugar',
+  mushrooms: 'mushroom', mushroom: 'mushroom', onions: 'onion', onion: 'onion', tomatoes: 'tomato', tomato: 'tomato' };
+const NOT_OK = { gluten: /gluten[ -]?free|almond flour/, dairy: /almond milk|peanut butter|butterscotch|cocoa butter|apple butter/, egg: /eggplant/, nut: /nutmeg|coconut|doughnut|butternut/, sugar: /sugar[ -]?free/, meat: /meatless/ };
+
+function wordsIn(text, term) { return new RegExp('(^|[^a-z])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(e?s)?([^a-z]|$)').test(text); }
+function avoidTerms(text) {
+  const t = ' ' + fold(text) + ' ', out = new Set();
+  const known = w => ALL.some(r => r._iw.has(stem(w)) || r._i.some(x => x.f.includes(w)));
+  const grab = s => s.split(/\s+(?:or|and|nor)\s+|\s*,\s*/).map(x => x.trim()).filter(Boolean).forEach(x => {
+    x = x.replace(/^(any|anything with|with|the|too much|much|a lot of|real|raw|eating|having|using)\s+/, '');
+    const w = x.split(' '), two = w.slice(0, 2).join(' ');
+    const k = FAMKEY[two] || FAMKEY[w[0]] || FAMKEY[w[0].replace(/s$/, '')];
+    if (k) out.add(k);
+    else if (w.length > 1 && known(two)) out.add('=' + two);
+    else if (w[0].length >= 3 && known(w[0])) out.add('=' + stem(w[0]));
+  });
+  for (const m of t.matchAll(/\b(?:no|without|not|avoid|skip|minus|hold the|allergic to|can ?t (?:have|eat)|cannot (?:have|eat)|don ?t (?:want|like|eat|have)|do not (?:want|like|eat)|hate|out of|ran out of|nothing with)\s+((?:[a-z]+(?:\s+(?:or|and|nor)\s+|\s+|$)){1,4})/g)) {
+    grab(m[1].split(/\s+(?:but|so|that|for|i|something|just|maybe|because|which)\b/)[0]);
+  }
+  for (const m of t.matchAll(/\b([a-z]+)[ -]free\b/g)) grab(m[1]);
+  if (/\bvegetarian|\bveggie only|\bno meat|\bmeatless/.test(t)) out.add('meat');
+  return out;
+}
+function hasAvoid(r, avoid) {
+  const lines = r.ing.filter(l => !l.startsWith('# ')).map(l => fold(l));
+  for (const a of avoid) {
+    const terms = a.startsWith('=') ? [a.slice(1)] : FAM[a];
+    for (const l of lines) {
+      const clean = NOT_OK[a] ? l.replace(NOT_OK[a], ' ') : l;
+      const hit = terms.find(term => wordsIn(clean, fold(term)));
+      if (hit) return [a.startsWith('=') ? a.slice(1) : a, l];
+    }
+  }
+  return null;
+}
+function effort(r) {
+  if (r._eff) return r._eff;
+  const txt = fold([r.time, ...r.steps].join(' '));
+  let mins = 0;
+  for (const m of txt.matchAll(/(\d+)\s*(?:(?:to|-)\s*(\d+)\s*)?(min|minute|hr|hour)/g)) {
+    const v = +(m[2] || m[1]) * (m[3].startsWith('h') ? 60 : 1); if (v < 600) mins += v;
+  }
+  const long = /overnight|several hours|refrigerat\w* \d|chill \d|rise|double|crock|slow cooker|pressure cooker|hours?\b/.test(txt) || /yeast/.test(fold(r.ing.join(' ')));
+  const n = r.steps.length, ni = r.ing.filter(l => !l.startsWith('# ')).length;
+  r._eff = { mins: Math.max(mins, n * 4), long, easy: n <= 6 && ni <= 9, quick: !long && Math.max(mins, n * 4) <= 35 };
+  return r._eff;
+}
+const MOODS = [
+  [/quick|fast|hurry|no time|short on time|weeknight|lazy|tired|minutes/, 'quick'],
+  [/easy|simple|beginner|basic|lazy|tired|not much work|low effort|few ingredients/, 'easy'],
+  [/dessert|sweet|treat|sugar|craving|chocolate|bake something|cookie|cake|pie/, 'sweet'],
+  [/breakfast|brunch|morning/, 'breakfast'],
+  [/dinner|supper|lunch|meal|main|family|hearty|filling|vegetarian/, 'meal'],
+  [/cozy|comfort|cold|warm|winter|rainy|sick|soup/, 'cozy'],
+  [/healthy|light|fresh|salad|veggie|vegetable|summer/, 'light'],
+  [/snack|party|appetizer|game|dip|potluck|crowd|company/, 'party'],
+  [/bread|rolls|baking|bake/, 'bread'],
+  [/kid|children|grandkid/, 'kids'],
+  [/side|go with/, 'side'],
+  [/drink|beverage|cocktail|sip/, 'drink'],
+];
+const MOODCAT = { sweet: ['Cookies', 'Cakes & bars', 'Pies', 'Candy & treats', 'Other desserts'], breakfast: ['Breakfast'], meal: ['Main dishes', 'Soups & stews'],
+  cozy: ['Soups & stews', 'Main dishes'], light: ['Salads', 'Sides', 'Soups & stews'], party: ['Appetizers & dips', 'Candy & treats', 'Cookies'], bread: ['Breads & rolls'],
+  kids: ['Cookies', 'Candy & treats', 'Breakfast'], side: ['Sides', 'Salads'], drink: ['Drinks'] };
+function localPick(text, avoid, seed) {
+  const t = fold(text), moods = new Set(MOODS.filter(([re]) => re.test(t)).map(([, m]) => m));
+  const stop = new Set('something want like make feel feeling mood tonight today easy quick good need recipe food eat with that have some really just and for the but not dont free night day cold warm hot nice new try one thing things kind sort maybe also very little bit lot can could would should make cook cooking bake baking dish meal dinner lunch supper breakfast dessert sweet treat snack side hearty simple cozy comfort light fresh healthy party kid kids family fast lazy tired vegetarian'.split(' '));
+  const avoidWords = new Set([...avoid].flatMap(a => a.startsWith('=') ? [a.slice(1)] : FAM[a].map(fold)));
+  const wants = t.replace(/\b(?:no|without|not|avoid|skip|don ?t \w+|hate|allergic to)\s+[a-z ]+?(?=,|\.|$|\bbut\b|\band\b)/g, ' ')
+    .split(' ').filter(w => !stop.has(w)).map(stem).filter(w => w.length >= 3 && !stop.has(w) && !avoidWords.has(w) && ALL.some(r => r._iw.has(w) || r._t.includes(w)));
+  const component = r => r.c === 'Sauces & frostings' || /pastry|crust|meringue|dough|glaze|frosting|filling|wild rice \(small|basic wild rice|whipped cream/i.test(r.t);
+  const scored = [];
+  for (const r of ALL) {
+    if (r.c === 'Extras' || !r.steps.length || hasAvoid(r, avoid)) continue;
+    const e = effort(r); let s = 0; const why = [];
+    if (component(r) && !wants.some(w => r._t.includes(w))) s -= 9;
+    if (r.c === 'Drinks' && !moods.has('drink')) s -= 9;
+    if (moods.has('cozy') && /chill|refrigerat|frozen/.test(fold(r.steps.join(' '))) && !/bake|simmer|boil|cook/.test(fold(r.steps.join(' ')))) s -= 5;
+    for (const m of moods) if (MOODCAT[m] && MOODCAT[m].includes(r.c)) { s += 6; break; }
+    if (moods.has('quick')) { if (e.quick) { s += 6; why.push(`about ${Math.round(e.mins / 5) * 5 || 15} min`); } else if (e.long) s -= 6; }
+    if (moods.has('easy')) { if (e.easy) { s += 4; why.push(`${r.steps.length} steps`); } else s -= 2; }
+    const hit = wants.filter(w => r._iw.has(w) || r._t.includes(w));
+    if (wants.length) { s += hit.length * 7; if (hit.length) why.push('has ' + hit.join(', ')); }
+    s -= r.sa.size * 0.4; s += ((seed * 9301 + r.id.length * 49297 + r.t.charCodeAt(0) * 233) % 100) / 100 * 2.5;
+    if (s > 0) scored.push({ r, s, why });
+  }
+  scored.sort((a, b) => b.s - a.s);
+  return scored.slice(0, 3).map(x => ({ r: x.r, why: (x.why.length ? x.why.join(' \u00b7 ') : x.r.c) + (avoid.size ? ' \u00b7 ' + describeAvoid(avoid) : '') }));
+}
+const describeAvoid = avoid => 'no ' + [...avoid].map(a => a.startsWith('=') ? a.slice(1) : ({ egg: 'eggs', nut: 'nuts', peanut: 'peanuts', meat: 'meat', dairy: 'dairy', gluten: 'gluten', seafood: 'seafood' }[a] || a)).join(', no ');
+
+let sampleFn = null, pickSeed = 1, pickCtl = null;
+function catalogLine(r) {
+  const e = effort(r);
+  const ings = r.ing.filter(l => !l.startsWith('# ')).map(bare).filter(Boolean).slice(0, 14).join(', ');
+  return `${r.id} | ${r.t} | ${r.c} | ~${Math.round(e.mins / 5) * 5 || 15} min${e.long ? ', long wait (rising/chilling/slow-cook)' : ''} | ${r.steps.length} steps${r.sa.size ? ` (${r.sa.size} filled in)` : ''} | ${ings}`;
+}
+async function aiPick(text, avoid, pool) {
+  const prompt = `You help someone choose what to cook from their family cookbook. They wrote:
+"""${text.slice(0, 600)}"""
+
+Recipes they can choose from (id | name | category | rough time | steps | main ingredients). ${avoid.size ? `Recipes containing ${describeAvoid(avoid).replace(/^no /, '').replace(/, no /g, ', ')} were already removed.` : ''}
+${pool.map(catalogLine).join('\n')}
+
+Pick the 3 recipes from this list that best fit what they asked for, best first. Respect anything they don't want or can't eat, checking every ingredient (for example, mayonnaise contains egg, butter and cheese are dairy). "Quick" means little hands-on time and no long rising, chilling or slow cooking. Prefer recipes whose steps were on the card over ones mostly filled in. If fewer than 3 truly fit, return fewer.
+
+Reply with only JSON: {"picks":[{"id":"recipe id from the list","why":"one short, friendly sentence on why it fits, under 20 words"}],"note":"optional one short sentence, or empty"}`;
+  pickCtl = new AbortController();
+  const out = await sampleFn.json(prompt, { modelTier: 'quick', signal: pickCtl.signal, cache: false });
+  const ids = new Set(pool.map(r => r.id));
+  const picks = (Array.isArray(out && out.picks) ? out.picks : []).filter(p => p && ids.has(String(p.id))).slice(0, 3)
+    .map(p => ({ r: byId[String(p.id)], why: String(p.why || '').slice(0, 200) }));
+  return { picks, note: String((out && out.note) || '').slice(0, 240) };
+}
+async function runPick(again) {
+  const text = $('#ask').value.trim();
+  const box = $('#picks');
+  if (!text) { $('#ask').focus(); return; }
+  if (again) pickSeed++;
+  const avoid = avoidTerms(text);
+  const pool = ALL.filter(r => r.c !== 'Extras' && r.steps.length && !hasAvoid(r, avoid));
+  box.hidden = false;
+  const avoidNote = avoid.size ? `<p class="pnote">Leaving out anything with ${esc(describeAvoid(avoid).replace(/^no /, '').replace(/, no /g, ', '))}.</p>` : '';
+  let res = null, by = 'Matched on this device';
+  if (sampleFn) {
+    box.innerHTML = `<p class="pnote">Claude is looking through ${pool.length} recipes\u2026</p><button id="pstop">Stop</button>`;
+    $('#pstop').onclick = () => pickCtl && pickCtl.abort();
+    $('#pickBtn').disabled = true;
+    try { res = await aiPick(text, avoid, pool); by = 'Picked by Claude'; }
+    catch (e) {
+      if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled' || e.code === 'not_declared' || e.code === 'capability_disabled')) sampleFn = null;
+      res = null;
+      if (e && e.code === 'rate_limited') by = 'Claude is at its usage limit \u2014 matched on this device instead';
+      else if (e && e.code !== 'cancelled') by = 'Claude couldn\u2019t answer \u2014 matched on this device instead';
+    }
+    $('#pickBtn').disabled = false;
+  }
+  if (!res || !res.picks.length && !res.note) res = { picks: localPick(text, avoid, pickSeed), note: '' };
+  const picks = res.picks.filter(p => p.r && !hasAvoid(p.r, avoid));
+  box.innerHTML = `<div class="phead"><b>${esc(by)}</b><button id="pagain">Different picks</button><button id="pclose" aria-label="Close suggestions">×</button></div>${avoidNote}` +
+    (picks.length ? `<div class="pgrid">${picks.map(p => `<a class="pick" href="#${esc(p.r.id)}"><span class="pc">${esc(p.r.c)}</span><b>${esc(p.r.t)}${p.r.added ? ' <span class="pen add">✎</span>' : ''}</b><span>${esc(p.why)}</span></a>`).join('')}</div>`
+      : `<p class="pnote">Nothing in the cookbook fits that. Try loosening one thing.</p>`) +
+    (res.note ? `<p class="pnote">${esc(res.note)}</p>` : '') +
+    (avoid.size ? `<p class="pfine">For allergies, double-check the ingredient list on the recipe.</p>` : '');
+  $('#pagain').onclick = () => runPick(true);
+  $('#pclose').onclick = () => { box.hidden = true; };
+}
+$('#pickBtn').addEventListener('click', () => runPick(false));
+$('#ask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runPick(false); } });
+$('#ideas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('#ask').value = b.textContent; runPick(false); } });
+
 addEventListener('keydown', e => { if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); if (location.hash) go(''); $('#q').focus(); } if (e.key === 'Escape' && !$('#look').hidden) closeLook(); });
 
 /* ---------- recipe view ---------- */
@@ -541,19 +743,43 @@ addEventListener('claude:export', e => e.detail.setRows('#list', (q.trim() ? (se
 
 /* ---------- reload safety ---------- */
 const hot = window.claude && window.claude.hot;
-if (hot) hot.snapshot(() => ({ q, cat, scale, cook }));
-function boot(s) { s = s || {}; if (typeof s.q === 'string') { q = s.q; $('#q').value = q; } if (typeof s.cat === 'string') cat = s.cat; if (s.scale) scale = s.scale; if (s.cook) setCook(true); }
+if (hot) hot.snapshot(() => ({ q, cat, scale, cook, ask: $('#ask').value }));
+function boot(s) { s = s || {}; if (typeof s.q === 'string') { q = s.q; $('#q').value = q; } if (typeof s.cat === 'string') cat = s.cat; if (s.scale) scale = s.scale; if (s.cook) setCook(true); if (typeof s.ask === 'string') $('#ask').value = s.ask; }
+
+/* ---------- auto-update: reload when a newer version is out ---------- */
+const BUILD = '20261218084219';
+let updWaiting = false;
+async function checkUpdate() {
+  if (updWaiting || location.protocol === 'file:') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = (await r.json()).build;
+    if (!v || v === BUILD) return;
+    const fresh = () => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
+    let tried = null; try { tried = sessionStorage.getItem('cb:tried'); sessionStorage.setItem('cb:tried', v); } catch (e) {}
+    if (tried !== v && !current && document.activeElement !== $('#q') && document.activeElement !== $('#ask')) { fresh(); return; }
+    updWaiting = true;
+    const t = $('#toast'); t.innerHTML = 'The cookbook was updated. <button id="updNow" style="margin-left:8px;min-height:32px;color:inherit;border-color:currentColor">Refresh</button>';
+    t.hidden = false; clearTimeout(tt);
+    $('#updNow').onclick = fresh;
+  } catch (e) {}
+}
+setInterval(checkUpdate, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+addEventListener('hashchange', () => { if (!location.hash) setTimeout(checkUpdate, 300); });
 
 /* ---------- load ---------- */
 (async () => {
   try {
-    const res = await fetch('recipes.json');
+    const res = await fetch('recipes.json?v=' + BUILD, { cache: 'no-cache' });
     const d = await res.json();
     CATS = d.cats; ALL = d.recipes; ALL.forEach(r => { prep(r); byId[r.id] = r; indexRecipe(r); });
     const filled = ALL.filter(r => r.added).length;
     $('#sub').textContent = `${ALL.length} recipes from the family recipe cards. ${filled} have filled-in steps, marked \u270e.`;
     if (hot && hot.ready) hot.ready(s => { boot(s); renderChips(); route.keep = true; route(); route.keep = false; }); else boot(hot && hot.data);
     renderChips(); route();
+    if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {});
   } catch (e) {
     $('#sub').textContent = 'The recipes couldn\u2019t load. Reopen the page to try again.';
   }
