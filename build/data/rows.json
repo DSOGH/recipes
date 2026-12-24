@@ -6428,5 +6428,26 @@
 "The card does not say how thick to roll the dough or whether to bake on a greased sheet.",
 "The card does not say how many cookies it makes."
 ]
+},
+{
+"id": "mfrost-chat-20261223",
+"manual": true,
+"title": "Frosting",
+"titleGuessed": false,
+"category": "Sauces & dressings",
+"ingredients": [
+"2 cups powdered sugar",
+"1 tbsp butter",
+"1 tsp vanilla",
+"Milk"
+],
+"steps": [
+"Add milk until smooth."
+],
+"notes": "Card sent as a photo in chat; goes with Grandma Nelson's Sugar Cookies.",
+"unclear": [],
+"servings": "",
+"time": "",
+"photos": []
 }
 ]
