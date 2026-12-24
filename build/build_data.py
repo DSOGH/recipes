@@ -183,15 +183,15 @@ E['miq7sy'] = dict(t="Grandma Nelson's Oatmeal Cookies", frm='Grandma Nelson',
 E['r1nrqo'] = dict(t='Pumpkin Drop Cookies', oven='375°F', yld='48 cookies', add=['v27gvf'], steps=S('v27gvf'),
     ing=['2 cups flour', '1 tsp baking powder', '1 tsp cinnamon', '1/2 tsp baking soda', '1/2 tsp nutmeg', '1/2 cup butter',
          '1 cup brown sugar', '1 egg', '1 cup canned pumpkin', '1 tsp vanilla'])
-E['4okhhz'] = dict(t='Powdered Sugar Cookies', oven='375°F',
+E['4okhhz'] = dict(t='Sugar Cookies (Powdered Sugar & Almond)', slug='powdered-sugar-cookies', oven='375°F',
     ing=['1 cup butter', '1 cup powdered sugar', '1 egg, beaten', '1 1/2 tsp almond extract', '1 tsp vanilla', '1 tsp salt', '2 1/2 cups flour'],
     steps=['Cream the butter and powdered sugar.', 'Mix in the egg, almond, vanilla, salt and flour.', 'Chill.',
            'Roll out and cut into shapes.', 'Bake at 375° for 10 minutes.'])
-E['5cz990'] = dict(t='Rolled Sugar Cookies (Almond & Lemon)', oven='350°F', yld='6–8 dozen',
+E['5cz990'] = dict(t='Sugar Cookies (Rolled, Almond & Lemon)', slug='rolled-sugar-cookies-almond-lemon', oven='350°F', yld='6–8 dozen',
     ing=['1 cup butter', '1 1/4 cups sugar', '3 eggs', '1 tsp almond or lemon extract (or both, plus vanilla)', '4 cups flour', '1 tsp baking powder', '1/4 tsp salt'],
     steps=['Cream the butter and sugar.', 'Beat in eggs and flavoring.', 'Stir in flour, baking powder and salt.', 'Chill, then roll out and cut.',
            'Bake at 350° for 5–8 minutes.'], tips=['The writer used both almond and lemon, plus vanilla.'])
-E['q2a3si'] = dict(t='Cut-Out Sugar Cookies', oven='350°F')
+E['q2a3si'] = dict(t='Sugar Cookies (Cut-Out)', slug='cut-out-sugar-cookies', oven='350°F')
 E['fp52xn'] = dict(t='Snickers Surprise Cookies', oven='325°F', add=['7tca4h'],
     ing=['2 sticks butter', '1 cup peanut butter', '1 cup brown sugar', '1 cup sugar', '2 eggs', '1 tsp vanilla', '3 1/2 cups flour',
          '1 tsp baking soda', '1/2 tsp salt', '1 bag mini Snickers (or Dove milk chocolates)'],
@@ -593,6 +593,9 @@ def oven_of(r):
 
 FROM = re.compile(r'From (?:the kitchen of )?(?:Mom |Grandma |Momma )?([A-Z][a-z]+(?: [A-Z][a-z.]+)?)')
 
+def norm_key(t):
+    return re.sub(r'[^a-z0-9]+', ' ', t.lower()).strip()
+
 def slug(t):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', t.lower().replace("'", ''))).strip('-')
 
@@ -607,7 +610,8 @@ for r in rows:
     steps = e.get('steps') or r['steps']
     steps = [x for s in steps for x in ([s] if len(steps) > 1 else re.split(r'(?<=[.!])\s+(?=[A-Z])', s))]
     rec = {
-        'id': slug(title), 't': title, 'c': cat,
+        'id': e.get('slug') or slug(title), 't': title, 'c': cat,
+        'aka': tidy(r['title']) if not r.get('titleGuessed') and norm_key(r['title']) != norm_key(title) and norm_key(r['title']) not in norm_key(title) else '',
         'from': e.get('frm', ''),
         'yield': e.get('yld') or re.sub(r'^(Makes|Serves|Yields?)[: ]*', '', tidy(r.get('servings', '')), flags=re.I),
         'time': e['time'] if 'time' in e else tidy(r.get('time', '')) if not re.search(r'bake|baking|°', r.get('time', ''), re.I) else '',

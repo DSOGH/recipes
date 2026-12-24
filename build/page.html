@@ -159,6 +159,7 @@ a{color:var(--tom)}
 .rbody h2{font-size:clamp(32px,6vw,50px);margin:6px 0 12px}
 :root[data-skin=index] .rbody h2{font-weight:700;border-bottom:2px solid var(--tom);padding-bottom:6px;line-height:1.2}
 :root[data-skin=vintage] .rbody h2{font-weight:700;font-size:clamp(40px,8vw,58px)}
+.aka{margin:-6px 0 12px;color:var(--mute);font-size:.88em}
 .facts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .fact{background:var(--soft);border-radius:10px;padding:6px 12px;font-size:.88em}
 .fact b{display:block;font:600 12px var(--fb);color:var(--mute)}
@@ -295,7 +296,7 @@ function lev(a, b, max) {
 /* ---------- index ---------- */
 function indexRecipe(r) {
   const words = s => fold(s).split(' ').filter(Boolean).map(stem);
-  r._t = words(r.t); r._tf = fold(r.t);
+  r._t = words(r.t + ' ' + (r.aka || '')); r._tf = fold(r.t + ' ' + (r.aka || ''));
   r._i = r.ing.filter(l => !l.startsWith('# ')).map(l => ({ raw: l, w: words(l), f: fold(l) }));
   r._o = words([r.c, r.from].join(' '));
   r._s = new Set(words(r.steps.join(' ') + ' ' + r.tips.join(' ')));
@@ -630,7 +631,7 @@ function renderRecipe(r) {
   const cardSteps = r.steps.length - r.sa.size;
   $('#rbody').innerHTML = `
     <div class="rcat">${esc(r.c)}</div>
-    <h2 id="rt">${esc(r.t)}</h2>
+    <h2 id="rt">${esc(r.t)}</h2>${r.aka ? `<p class="aka">On the card: “${esc(r.aka)}”</p>` : ''}
     ${facts.length ? `<div class="facts">${facts.map(([k, v, key]) => `<div class="fact${r.fa.has(key) ? ' add' : ''}"><b>${k}${r.fa.has(key) ? ' \u00b7 added' : ''}</b>${esc(pretty(v))}</div>`).join('')}</div>` : ''}
     ${r.added ? `<p class="legend add">✎ Parts tagged <b>added</b> weren\u2019t on the original card. ${esc(r.basis || 'They were filled in from similar family recipes or the standard method.')}</p>` : ''}
     <div class="cols">
