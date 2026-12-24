@@ -12,3 +12,21 @@
 
 # 2026-12-23: second photo of the Powdered Sugar Cookies card
 DROP.add('wtge2c'); E.setdefault('4okhhz', {}).setdefault('add', []).append('wtge2c')
+
+# 2026-12-23: the user pointed out Grandma Nelson's sugar cookie card; make her name visible
+E['5cz990'].update(t="Grandma Nelson's Sugar Cookies", frm='Grandma Nelson', see=['Sugar Cookie Frosting'],
+    tips=['Grandma\u2019s note on the card: she used both almond and lemon extract, plus vanilla.',
+          '+Frost the cooled cookies with Sugar Cookie Frosting if you like.'])
+
+# 2026-12-23: frosting card sent by photo in chat (not in the Recipe box); goes with the sugar cookies
+_frost = {'id': 'mfrost-chat-20261223', 'manual': True, 'title': 'Frosting', 'titleGuessed': False, 'category': 'Sauces & dressings',
+          'ingredients': ['2 cups powdered sugar', '1 tbsp butter', '1 tsp vanilla', 'Milk'], 'steps': ['Add milk until smooth.'],
+          'notes': '', 'unclear': [], 'servings': '', 'time': '', 'photos': []}
+if not any(r['id'] == _frost['id'] for r in rows):
+    rows.append(_frost)
+R[_frost['id'][:6]] = _frost
+E['mfrost'] = dict(t='Sugar Cookie Frosting', see=["Grandma Nelson's Sugar Cookies"], heads=[],
+    ing=['2 cups powdered sugar', '1 tbsp butter, softened', '1 tsp vanilla', 'Milk, as needed'],
+    steps=['+Beat the powdered sugar, butter and vanilla together.', 'Add milk, a little at a time, until smooth.',
+           '+Spread on cooled cookies.'],
+    basis='The card lists the ingredients and says to add milk until smooth; mixing and spreading are the obvious steps.')

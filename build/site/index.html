@@ -748,7 +748,7 @@ if (hot) hot.snapshot(() => ({ q, cat, scale, cook, ask: $('#ask').value }));
 function boot(s) { s = s || {}; if (typeof s.q === 'string') { q = s.q; $('#q').value = q; } if (typeof s.cat === 'string') cat = s.cat; if (s.scale) scale = s.scale; if (s.cook) setCook(true); if (typeof s.ask === 'string') $('#ask').value = s.ask; }
 
 /* ---------- auto-update: reload when a newer version is out ---------- */
-const BUILD = '20261224055258';
+const BUILD = '20261224055852';
 let updWaiting = false;
 async function checkUpdate() {
   if (updWaiting || location.protocol === 'file:') return;
